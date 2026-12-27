@@ -39,7 +39,8 @@ ul{list-style:none;padding:0;margin:0}li{padding:8px 0;border-top:1px solid var(
 <details id="opts" hidden><summary>Ajustes de sonido</summary>
 <label>Release de los .dwp<select id="rel"><option value="0.18" selected>Corto (recomendado)</option><option value="0.05">Muy corto</option><option value="-1">Largo, como el piano</option></select></label>
 <label>Octava de los instrumentos<select id="oct"><option value="12" selected>Subir una</option><option value="0">Sin cambios</option><option value="-12">Bajar una</option></select></label><label>Octava de Slicex<select id="soct"><option value="12">Subir una</option><option value="0" selected>Sin cambios</option><option value="-12">Bajar una</option></select></label>
-<p>Octava: dejala así si las notas suenan bien.</p></details>
+<label>Tamaño de los .dwp de Slicex<select id="dwpq"><option value="1">Calidad completa</option><option value="2">Liviano: mitad de peso, menos agudos</option></select></label>
+<label>Audios de la playlist<select id="clips"><option value="1">Incluirlos</option><option value="0">No incluirlos (para probar si traban la carga)</option></select></label><label>Slides<select id="slides"><option value="1">Incluirlos</option><option value="0">Quitarlos</option></select></label><p>Octava: dejala así si las notas suenan bien.</p></details>
 <section id="fxbox" hidden><h2>Efectos</h2>
 <label class="check"><input type="checkbox" id="usefx" checked> Pasar los efectos del mixer</label>
 <p id="fxfound"></p>
@@ -716,7 +717,7 @@ async function planEffects(inserts,targets,tempo,aiKey){
   const words={ok:"convertido",approx:"aproximado",default:"solo el tipo",ai:"IA",unknown:"NO se pasó"};
   const lines=all.filter(f=>f.status!=="silent").map(f=>{
     const where=f.insert?f.insertName||"Insert "+f.insert:"Master";
-    if(!used.has(f.insert))return`Efecto NO pasado: ${where} → ${f.plugin} (es un bus sin canales directos)`;
+    if(!used.has(f.insert))return`Efecto NO pasado: ${where} → ${f.plugin} (ninguna pista convertida usa ese insert)`;
     return`${where}: ${f.plugin} → ${f.mods.length?[...new Set(f.mods.map(m=>m.name))].join(" + "):"nada"} (${words[f.status]}${f.notes.length?"; "+f.notes.join(", "):""})`;
   });
   for(const n of used)if(n&&targets.filter(t=>t===n).length>1&&byInsert(n).length)warn.push(`Insert ${n}: lo comparten varios canales, cada pista lleva su copia de los efectos.`);
@@ -907,7 +908,11 @@ function analyze(bytes){
     if(!samples.get(c.ch)){skipped++;continue}
     if(!audioBy.has(c.ch))audioBy.set(c.ch,[]);audioBy.get(c.ch).push({pos:c.pos,len:c.len,startMs:c.startMs})}
   if(skipped)warn.push("Los clips de automatización no se pasan.");
-  const audio=[...audioBy].sort((a,b)=>a[0]-b[0]).map(([ch,clips])=>({clips,target:flp.targets.get(ch)||0,name:names.get(ch)||"Audio "+ch,sample:samplePath(samples.get(ch)),path:samples.get(ch),level:levels.get(ch)||{pan:6400,vol:10000}}));
+  const audio=[...audioBy].sort((a,b)=>a[0]-b[0]).map(([ch,clips])=>({clips,target:flp.targets.get(ch)||0,name:names.get(ch)||"Audio "+ch,sample:samplePath(samples.get(ch)),path:samples.get(ch),level:levels.get(ch)||{pan:6400,vol:10000}}))
+    .flatMap(t=>{ // dos clips que se pisan no van en la misma pista
+      const lanes=[];
+      for(const c of t.clips){let l=lanes.find(l=>l.end<=c.pos+.001);if(!l)lanes.push(l={clips:[]});l.clips.push(c);l.end=c.pos+c.len}
+      return lanes.map((l,i)=>({...t,lane:i,clips:l.clips,name:i?t.name+" "+(i+1):t.name}))});
   const by=new Map();
   for(const n of all.sort((a,b)=>a.pos-b.pos)){if(!by.has(n.ch))by.set(n.ch,[]);by.get(n.ch).push(n)}
   // los Slicex van siempre, aunque no tengan notas, para generar su .dwp
@@ -923,9 +928,9 @@ function analyze(bytes){
     return{ch,name,notes,target:flp.targets.get(ch)||0,wav:wavs.get(ch),suggest,level:levels.get(ch)||{pan:6400,vol:10000}}});
   return{tempo:flp.tempo,channels,audio,warn,inserts:flp.inserts};
 }
-async function makeDwp(wav,name,onProgress){
+async function makeDwp(wav,name,onProgress,rateDiv){
   const info=W2D.parseWav(wav.buffer.slice(wav.byteOffset,wav.byteOffset+wav.byteLength));
-  const out=await W2D.buildDwp(info,name,DWPTPL,onProgress,{yield:true,trim:true,loop:false,rateDiv:1,loopBits:16});
+  const out=await W2D.buildDwp(info,name,DWPTPL,onProgress,{yield:true,trim:true,loop:false,rateDiv:rateDiv||1,loopBits:16});
   const m=info.markers,total=!m.length?1:m.length+(info.includeIntro&&m[0]>0?1:0);
   return{file:out.name+".dwp",parts:out.parts,regions:out.regions.length,base:out.regions[0].note,total};
 }
@@ -995,13 +1000,33 @@ async function decodeAudio(buf){
   }
   return browser(buf.slice(0));
 }
+// Mobile no abre el proyecto con slides como los permite FL: se dejan solo como los escribe él mismo
+function mobileNotes(list,slides){
+  const q=list.map(n=>({...n,a:Math.round(n.pos*TICKS),z:Math.round((n.pos+n.len)*TICKS),vel:Math.max(1,n.vel)})).sort((x,y)=>x.a-y.a);
+  // dos notas en la misma tecla no se pueden pisar
+  const last=new Map(),base=[];
+  for(const n of q.filter(n=>!n.slide)){const p=last.get(n.key);if(p&&p.z>n.a)p.z=n.a;last.set(n.key,n);base.push(n)}
+  const notes=base.filter(n=>n.z>n.a),kept=[];
+  if(slides){let from=0;const on=[];let prev=null,k=0;
+    for(const s of q.filter(n=>n.slide)){
+      let at=prev?Math.max(s.a,prev.a+1):s.a; // dos slides no pueden empezar juntos
+      for(;;){ // tiene que empezar después de la nota de abajo
+        while(k<notes.length&&notes[k].a<=at)on.push(notes[k++]);
+        if(!on.some(n=>n.a===at&&n.z>at))break;at++}
+      for(let i=on.length-1;i>=0;i--)if(on[i].z<=at)on.splice(i,1);
+      if(!on.length)continue; // sin nota debajo no suena ni en FL
+      s.a=at;s.z=Math.min(Math.max(s.z,at+1),Math.max(...on.map(n=>n.z))); // los muy cortos duran lo mínimo
+      if(prev&&prev.z>at)prev.z=at; // un slide a la vez
+      kept.push(s);prev=s}}
+  return[...notes,...kept].sort((x,y)=>x.a-y.a).map(({a,z,...n})=>({...n,pos:a/TICKS,len:(z-a)/TICKS}));
+}
 async function convert(a,name,choices,opt){
   const files=[],info=[`Tempo ${a.tempo||140}`],tracks=[];
   for(const[k,c]of a.channels.entries()){
     const choice=choices[k]||{type:c.suggest},inst={release:opt.release??0.18};
     let shift=opt.shift,notes=c.notes,limit=128;
     if(choice.type==="slicex"){
-      const d=await makeDwp(c.wav,c.name,opt.progress);
+      const d=await makeDwp(c.wav,c.name,opt.progress,opt.rateDiv);
       if(files.some(f=>f.file===d.file))d.file=d.file.replace(".dwp"," "+(k+1)+".dwp");
       files.push(d);inst.dwp=d.file;
       // con más de 68 cortes el .dwp empieza más abajo que C5: las notas bajan lo mismo
@@ -1014,6 +1039,9 @@ async function convert(a,name,choices,opt){
     }else{inst.preset=choice.type;info.push(`${c.name} → ${choice.type==="bass"?"Bass Attack":PRESETS[choice.type]} (${c.notes.length} notas)`)}
     notes=notes.map(n=>({...n,key:n.key+shift})).filter(n=>n.key>=0&&n.key<limit);
     if(notes.length<c.notes.length)a.warn.push(`${c.name}: ${c.notes.length-notes.length} notas quedaron fuera del límite y no se agregaron.`);
+    const had=notes.filter(n=>n.slide).length;notes=mobileNotes(notes,opt.slides!==false);
+    const left=notes.filter(n=>n.slide).length;
+    if(had>left)a.warn.push(opt.slides===false?`${c.name}: sin slides (${had} quitados).`:`${c.name}: ${had-left} de ${had} slides no se pasaron porque Mobile no los admite así.`);
     tracks.push({...inst,target:c.target,level:c.level,bass:choice.type==="bass",notes});
   }
   for(const t of a.audio)info.push(`${t.name}: ${t.clips.length} clips de audio → ${t.sample.builtin?"incluido en Mobile":"FLM User Files/"+t.sample.rel}`);
@@ -1022,7 +1050,7 @@ async function convert(a,name,choices,opt){
   if(cut.files.length)info.push(`${cut.files.length} trozos cortados: descomprimí el ZIP dentro de FLM User Files.`);
   if(cut.missing.length)info.push(`NO SE PUDIERON CORTAR (faltan o no se pueden leer) (sus clips arrancan desde el principio): ${cut.missing.join(", ")}`);
   let fx={master:[],track:()=>[],lines:[],warn:[]};
-  if(opt.effects!==false)fx=await planEffects(a.inserts||[],[...tracks,...cut.tracks].map(t=>t.target),a.tempo||140,opt.aiKey);
+  if(opt.effects!==false)fx=await planEffects(a.inserts||[],[...tracks,...cut.tracks.filter(t=>!t.lane)].map(t=>t.target),a.tempo||140,opt.aiKey);
   for(const t of tracks)t.fx=fx.track(t.target);
   const audioTracks=cut.tracks.map(t=>({...t,fx:fx.track(t.target)}));
   return{zip:cut.files.length?zip(cut.files):null,flm:buildFLM(name,a.tempo||140,tracks,audioTracks,fx.master),dwps:files,info:[...info,...fx.lines,...a.warn,...fx.warn].join("\n")};
@@ -1065,12 +1093,12 @@ if(typeof document!=="undefined"){
       $("flpbox").classList.add("done");$("flpname").textContent=f.name+" ✓";$("flphint").textContent="Tocá para cambiar de proyecto";
       for(const id of["step2","opts","bar"])$(id).hidden=false;log("");
     }catch(x){$("flpname").textContent="Tocá para elegir un .flp";log("No pude leer el proyecto: "+x.message,true)}e.target.value=""};
-  for(const id of["oct","soct","rel","usefx"])$(id).onchange=clearResults;
+  for(const id of["oct","soct","rel","dwpq","clips","slides","usefx"])$(id).onchange=clearResults;
   try{$("aikey").value=localStorage.getItem("geminiKey")||""}catch(e){}
   $("aikey").onchange=()=>{clearResults();const k=$("aikey").value.trim();try{k?localStorage.setItem("geminiKey",k):localStorage.removeItem("geminiKey")}catch(e){}};
   $("go").onclick=async()=>{clearResults();log("");$("go").disabled=true;$("f").disabled=true;$("go").textContent="Convirtiendo…";
     try{const choices=state.rows.map(r=>({type:r.sel.value,file:r.own.files[0]&&r.own.files[0].name}));
-      const r=await convert({...state.a,warn:[...state.a.warn]},state.name,choices,{shift:+$("oct").value,release:+$("rel").value,slicexShift:+$("soct").value,effects:$("usefx").checked,aiKey:$("aikey").value.trim(),
+      const r=await convert({...state.a,warn:[...state.a.warn],audio:+$("clips").value?state.a.audio:[]},state.name,choices,{shift:+$("oct").value,release:+$("rel").value,slicexShift:+$("soct").value,rateDiv:+$("dwpq").value,slides:$("slides").value==="1",effects:$("usefx").checked,aiKey:$("aikey").value.trim(),
         load:async file=>{const f=[...$("af").files].find(f=>f.name.toLowerCase()===file.toLowerCase());return f?decodeAudio(await f.arrayBuffer()):null},
         progress:p=>{$("prog").hidden=false;$("prog").value=p;$("go").textContent=`Creando .dwp… ${Math.round(p*100)}%`}});
       link([r.flm],state.name+".flm","Proyecto:");for(const d of r.dwps)link(d.parts,d.file,"Instrumento:");if(r.zip)link([r.zip],state.name+" audios.zip","Audios:");
