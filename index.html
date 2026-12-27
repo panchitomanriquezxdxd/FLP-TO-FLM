@@ -27,28 +27,36 @@ button:disabled{opacity:.55}button.extra{margin-top:8px;min-height:48px;backgrou
 #out a{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:10px 16px;margin-bottom:10px;border-radius:12px;background:var(--accent);color:#1a1206;font-weight:700;text-decoration:none;overflow-wrap:anywhere}
 ul{list-style:none;padding:0;margin:0}li{padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere;font-size:15px}li.warn{color:var(--warn)}
 .check{display:flex;gap:10px;align-items:center;min-height:44px}.check input{width:22px;height:22px;accent-color:var(--accent)}#fxbox p{color:var(--mute);font-size:14px}#fxbox a{color:var(--accent)}#aikey{display:block;width:100%;min-height:48px;margin-top:6px;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:0 12px}
+#modes{display:flex;gap:8px;margin-bottom:14px}#modes button{flex:1;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-weight:700}#modes button[aria-pressed=true]{background:var(--accent);color:#1a1206;border-color:var(--accent)}#invbox{display:none}body.inv #invbox{display:block}body.inv .fwd,body.inv #bar{display:none!important}#invbox label{display:block;margin-bottom:10px}#invout a{display:block;padding:14px;margin:12px 0;border-radius:12px;background:var(--accent);color:#1a1206;font-weight:700;text-align:center;text-decoration:none;overflow-wrap:anywhere}
 .where{margin:12px 0 0;padding:12px;border-radius:10px;background:var(--bg);font-size:14px}
 #dg label{margin-top:12px}#dgout p{margin:12px 0 0;font-size:14px}#dgout .dgwarn{opacity:.8}.dgdl{display:block;margin-top:12px;padding:14px;border-radius:12px;background:var(--accent);color:#000;font-weight:700;text-align:center;text-decoration:none;word-break:break-word}</style></head><body><main>
 <header><h1>FLP <span>→</span> FLM</h1><p>Pasá tus proyectos de FL Studio a FL Studio Mobile.</p></header>
-<section><h2><b>1</b>Elegí tu proyecto</h2>
+<div id="modes"><button type="button" id="mfwd" aria-pressed="true">FLP → FLM</button><button type="button" id="minv" aria-pressed="false">FLM → FLP</button></div>
+<section id="invbox"><h2>De Mobile a FL Studio</h2>
+<label>Octava de los instrumentos<select id="ioct"><option value="-12" selected>Bajar una (deshace la subida de FLP → FLM)</option><option value="0">Sin cambios</option></select></label>
+<label class="check"><input type="checkbox" id="ifx" checked> Pasar los efectos</label>
+<label class="file"><strong id="iname">Tocá para elegir un .flm</strong><small>El archivo no sale de tu teléfono</small><input type="file" id="if" accept=".flm"></label>
+<div id="invout" role="status"></div>
+<p>Se pasan tempo, notas y slides, playlist, batería, clips de audio, volumen, paneo y efectos. El .flp sale en formato FL 20.9 y abre en versiones nuevas. No se pasan automatizaciones, envíos ni los sonidos de los instrumentos.</p></section>
+<section class="fwd"><h2><b>1</b>Elegí tu proyecto</h2>
 <label class="file" id="flpbox"><strong id="flpname">Tocá para elegir un .flp</strong><small id="flphint">El archivo no sale de tu teléfono</small><input type="file" id="f" accept=".flp"></label></section>
-<div id="log" role="status"></div>
-<section id="step2" hidden><h2><b>2</b>Revisá las pistas</h2><div id="list"></div>
+<div id="log" class="fwd" role="status"></div>
+<section id="step2" class="fwd" hidden><h2><b>2</b>Revisá las pistas</h2><div id="list"></div>
 <div id="audiobox" hidden><p>Hay audios cortados. Elegí los originales:</p>
 <label class="file" id="afbox"><strong id="afname">Elegir audios</strong><small id="afhint"></small><input type="file" id="af" multiple accept="audio/*,.wav,.mp3,.ogg,.flac"></label></div></section>
-<details id="opts" hidden><summary>Ajustes de sonido</summary>
+<details id="opts" class="fwd" hidden><summary>Ajustes de sonido</summary>
 <label>Release de los .dwp<select id="rel"><option value="0.18" selected>Corto (recomendado)</option><option value="0.05">Muy corto</option><option value="-1">Largo, como el piano</option></select></label>
 <label>Octava de los instrumentos<select id="oct"><option value="12" selected>Subir una</option><option value="0">Sin cambios</option><option value="-12">Bajar una</option></select></label><label>Octava de Slicex<select id="soct"><option value="12">Subir una</option><option value="0" selected>Sin cambios</option><option value="-12">Bajar una</option></select></label>
 <label>Tamaño de los .dwp de Slicex<select id="dwpq"><option value="1">Calidad completa</option><option value="2">Liviano: mitad de peso, menos agudos</option></select></label>
 <label>Audios de la playlist<select id="clips"><option value="1">Incluirlos</option><option value="0">No incluirlos (para probar si traban la carga)</option></select></label><label>Slides<select id="slides"><option value="1">Incluirlos</option><option value="0">Quitarlos</option></select></label><p>Octava: dejala así si las notas suenan bien.</p></details>
-<section id="fxbox" hidden><h2>Efectos</h2>
+<section id="fxbox" class="fwd" hidden><h2>Efectos</h2>
 <label class="check"><input type="checkbox" id="usefx" checked> Pasar los efectos del mixer</label>
 <p id="fxfound"></p>
 <div id="aibox" hidden><p>Hay plugins sin equivalente directo. Una IA gratuita (Google Gemini) puede sugerir el efecto más parecido.</p>
 <label>Tu clave gratuita de Gemini (opcional)<input type="password" id="aikey" autocomplete="off" placeholder="Pegá tu clave"></label>
 <p><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Crear una clave gratis</a>. Se guarda solo en este teléfono. A Google se envían únicamente los nombres de los plugins y de sus canales, no tu proyecto ni tus audios.</p></div></section>
-<section id="results" hidden><h2><b>3</b>Descargá</h2><div id="out"></div><div class="where" id="where"></div><ul id="summary"></ul></section>
-<details><summary>¿Qué se convierte?</summary><p>Tempo, notas y slides, playlist, una pista por canal, volumen y paneo del Channel Rack, Slicex a .dwp (o su audio en .wav) y clips de audio con sus cortes.</p>
+<section id="results" class="fwd" hidden><h2><b>3</b>Descargá</h2><div id="out"></div><div class="where" id="where"></div><ul id="summary"></ul></section>
+<details class="fwd"><summary>¿Qué se convierte?</summary><p>Tempo, notas y slides, playlist, una pista por canal, volumen y paneo del Channel Rack, Slicex a .dwp (o su audio en .wav) y clips de audio con sus cortes.</p>
 <p>Efectos del mixer (incluido el master): Reeverb 2, Limiter y Balance se convierten con sus ajustes; Parametric EQ 2, Delay 3, Filter, Stereo Enhancer, Soft Clipper y Fast Dist quedan aproximados. Otros efectos de FL se ponen con ajustes de fábrica.</p>
 <p>No se pasan automatizaciones, el volumen ni el ruteo del mixer, otros instrumentos plugin ni archivos .rx2.</p></details>
 <details id="dg"><summary>FLP Downgrader (abrir en un FL más viejo)</summary>
@@ -723,6 +731,281 @@ async function planEffects(inserts,targets,tempo,aiKey){
   for(const n of used)if(n&&targets.filter(t=>t===n).length>1&&byInsert(n).length)warn.push(`Insert ${n}: lo comparten varios canales, cada pista lleva su copia de los efectos.`);
   return{master:byInsert(0),track:t=>t?byInsert(t):[],lines,warn};
 }
+/* ===== Modo inverso: .flm de FL Studio Mobile -> .flp (formato FL 20.9) ===== */
+function parseFLM(b){
+  const v=new DataView(b.buffer,b.byteOffset,b.byteLength);
+  const str=(o,n)=>{const s=b.subarray(o,o+n),z=s.indexOf(0);return new TextDecoder().decode(z<0?s:s.subarray(0,z))};
+  const id=o=>str(o,4);
+  if(b.length<16||id(0)!=="10LF")throw Error("No es un proyecto .flm de FL Studio Mobile");
+  // bloques: 4 letras, largo u32 y datos
+  const chunks=(o,end)=>{const out=[];while(o+8<=end){const n=v.getUint32(o+4,true);if(o+8+n>end)throw Error("El .flm está cortado o dañado");out.push({tag:id(o),at:o+8,n,end:o+8+n});o+=8+n}return out};
+  const top=chunks(4,b.length),head=top.find(c=>c.tag==="HEAD");
+  if(!head||head.n<272)throw Error("No encontré la cabecera del .flm");
+  const name=str(20,100),tempo=v.getFloat64(276,true);
+  // la cabecera puede llevar dentro el rack del master
+  const racksAt=[],chnls=[];
+  for(const c of top){if(c.tag==="RACK")racksAt.push(c);if(c.tag==="CHNL")chnls.push(c)}
+  for(let o=head.at;o+16<=head.end;o++)if(id(o)==="RACK"&&id(o+12)==="10KR"){const n=v.getUint32(o+4,true);if(o+8+n<=head.end){racksAt.unshift({at:o+8,n,end:o+8+n});break}}
+  const racks=racksAt.map(c=>{
+    const rack={kind:v.getUint32(c.at,true),vol:.8531,pan:.5,modules:[],pads:new Map()};
+    for(const x of chunks(c.at+8,c.end)){
+      if(x.tag==="RPRM"&&x.n>=8){rack.vol=v.getFloat32(x.at,true);rack.pan=v.getFloat32(x.at+4,true)}
+      else if(x.tag==="RMOd"||x.tag==="RMOD"){
+        const m={type:v.getUint32(x.at,true),name:"",preset:"",params:[],mix:1};
+        for(const y of chunks(x.at+8,x.end)){
+          if(y.tag==="DESC"&&y.n>=512)m.name=str(y.at+256,256);
+          else if(y.tag==="PRST"&&y.n>=4){const n=v.getUint32(y.at,true);if(4+n<=y.n)m.preset=str(y.at+4,n)}
+          else if(y.tag==="PRMS")for(let i=0;i+4<=y.n;i+=4)m.params.push(v.getFloat32(y.at+i,true));
+          else if(y.tag==="SMPR"&&y.n>=8)m.mix=v.getFloat32(y.at+4,true);
+        }
+        rack.modules.push(m);
+      }else if(x.tag==="RSMP")for(const s of slots(x.at,x.end))rack.pads.set(s.pad,s);
+    }
+    return rack;
+  });
+  // samples dentro de un bloque (pads de batería o el audio de un clip)
+  function slots(from,end){
+    const marks=[];for(let o=from;o+12<=end;o++)if(id(o)==="20LS"&&id(o+4)==="MAIN")marks.push(o);
+    return marks.map((o,i)=>{
+      const body=o+12,stop=marks[i+1]||end,s={pad:Math.round(v.getFloat64(body+4,true)),name:str(body+12,512),folder:str(body+524,512),path:"",reverse:!!b[body+1036],ratio:1};
+      for(let p=o+4;p+8<=stop;){const tag=id(p),n=v.getUint32(p+4,true);if(p+8+n>stop)break;
+        if(tag==="PTH1"&&n>6)s.path=str(p+14,n-6);
+        else if(tag==="PATH"&&!s.path)s.path=str(p+8,n);
+        else if(tag==="STRC"&&n>=9)s.ratio=v.getFloat64(p+9,true);
+        p+=8+n}
+      s.file=(s.path||s.name||"sample").replace(/\\/g,"/").split("/").pop();
+      if(!/\.[a-z0-9]{2,4}$/i.test(s.file))s.file+=".wav";
+      return s});
+  }
+  // los racks se ordenan por tipo y el canal i va con el rack i
+  const sorted=racks.map((r,i)=>[r,i]).sort((x,y)=>x[0].kind-y[0].kind||x[1]-y[1]).map(x=>x[0]);
+  const channels=chnls.map((c,i)=>{
+    const ch={name:"",master:i===0,rack:sorted[i],lanes:[]};
+    for(const x of chunks(c.at+8,c.end)){
+      if(x.tag==="CHHD")ch.name=str(x.at,Math.min(1024,x.n));
+      else if(x.tag==="TRKH"){
+        const lane={kind:null,clips:[]};
+        for(const y of chunks(x.at,x.end)){
+          if(y.tag==="DESc")lane.kind=b[y.at];
+          else if(y.tag==="CLIP"){
+            const clip={start:v.getUint32(y.at,true)/TICKS,len:0,loop:0,offset:0,muted:false,events:[],sample:null};
+            for(const z of chunks(y.at+8,y.end)){
+              if(z.tag==="CLHd"&&z.n>=37){const vis=v.getFloat64(z.at,true),loop=v.getFloat64(z.at+8,true),src=v.getFloat64(z.at+28,true);
+                clip.loop=loop;clip.offset=v.getFloat64(z.at+16,true);clip.len=vis||loop||src;clip.muted=!!b[z.at+36]}
+              else if(z.tag==="CLSm")clip.sample=slots(z.at,z.end)[0]||null;
+              else if(z.tag==="EVN2"&&z.n>=2){const size=v.getUint16(z.at,true);
+                if(size>=16)for(let p=z.at+2;p+size<=z.end;p+=size)
+                  clip.events.push({pos:v.getUint32(p,true)/TICKS,len:v.getFloat64(p+4,true),key:v.getInt16(p+12,true),vel:b[p+14],slide:size>=20&&!!b[p+19]})}
+            }
+            lane.clips.push(clip);
+          }
+        }
+        ch.lanes.push(lane);
+      }
+    }
+    return ch;
+  });
+  if(!channels.length||channels.some(c=>!c.rack))throw Error("No encontré las pistas dentro del .flm");
+  return{name,tempo:tempo>=10&&tempo<=999?tempo:140,channels};
+}
+// notas que suenan en un clip, contando repeticiones y recortes (en beats, desde el inicio del clip)
+function clipNotes(c){
+  const out=[],L=c.loop>0?c.loop:0,len=c.len;
+  if(!(len>0&&len<1e5))return out;
+  for(const e of c.events){
+    if(!Number.isFinite(e.pos)||(L&&e.pos>=L))continue;
+    let t=e.pos-c.offset;
+    if(L)t+=Math.ceil(-t/L-1e-9)*L;
+    for(let k=0;k<10000&&t<len-1e-9;k++){
+      if(t>=-1e-9)out.push({...e,pos:Math.max(0,t),len:Math.max(0,Math.min(e.len,len-t))});
+      if(!L)break;t+=L}
+  }
+  return out.sort((x,y)=>x.pos-y.pos);
+}
+
+/* ----- efectos: Mobile -> FL ----- */
+const le32=list=>{const o=new Uint8Array(list.length*4),v=new DataView(o.buffer);list.forEach((x,i)=>v.setInt32(i*4,Math.round(x),true));return o};
+// estado de Fruity Parametric EQ 2 (versión 6, la de FL 20.9)
+function eq2State(bands){
+  const kinds=[5,6,6,6,6,6,7],width=k=>k===1||k===3?36068:k===5||k===7?40124:25412;
+  const f=new Array(36).fill(0);
+  kinds.forEach((k,i)=>{f[7+i]=(i+1.5)/9*65536;f[14+i]=width(k);f[21+i]=k});
+  const all=new Array(88).fill(0);all[0]=6;f.forEach((x,i)=>all[37+i]=x);
+  bands.slice(0,7).forEach((b,i)=>{f[i]=clamp(b.db,-18,18)*100;f[7+i]=clamp(Math.log(b.hz/20)/Math.log(1000))*65536;f[14+i]=b.width==null?width(b.kind):clamp(b.width)*65536;f[21+i]=b.kind});
+  f.forEach((x,i)=>all[1+i]=x);
+  [1,0,513,0,512,0,8347648,65536,0,196608,65536,131072,131072,131072,0].forEach((x,i)=>all[73+i]=x);
+  const s=le32(all).slice(0,350);s[292]&=1;return s;
+}
+const DEFAULT_PLUGIN={8:"Fruity Compressor",11:"Fruity Chorus",13:"Fruity Flanger",14:"Fruity Phaser",16:"Fruity Delay 3",18:"Fruity Delay 3",28:"Fruity Limiter",32:"Fruity Reeverb 2",7:"Fruity Parametric EQ 2"};
+// devuelve {plugin,state,how} o null si no hay equivalente
+function flEffect(m){
+  const p=m.params,n=(i,d=0)=>Number.isFinite(p[i])?clamp(p[i]):d;
+  if(m.type===35&&p.length>=19){
+    const khz=x=>x>=.999?221:(.51+21.58*x)*10;
+    const k=[n(2)<=0?19:19+n(2)*2981,khz(n(1)),clamp(n(11)*384,0,384),Math.max(1,n(3)*100),n(5)*100,n(4)*199+1,khz(n(6)),
+      (n(14)*2.8+.2)*100,n(17)*1975+25,clamp((.5-n(15))*128,-64,64),n(7)*160,n(8)*160,n(9)*160,n(16)*2048,n(13)*2048];
+    return{plugin:"Fruity Reeverb 2",state:join(le32([10001,...k]),new Uint8Array([0,n(10)>=.5?1:0])),how:"ok"};
+  }
+  if(m.type===3&&p.length>=17){
+    const bands=[0,1,2,3].map(k=>({db:(n(1+4*k,.5)-.5)*24,hz:32*608.8**n(2+4*k),width:n(3+4*k),kind:[5,6,7][Math.min(2,Math.trunc(n(4+4*k)*2))]})).filter(b=>Math.abs(b.db)>=.05);
+    return{plugin:"Fruity Parametric EQ 2",state:eq2State(bands),how:"approx"};
+  }
+  if(m.type===9&&p.length>=4)return{plugin:"Fruity Parametric EQ 2",state:eq2State([{db:0,hz:16*1260.7**n(1),kind:[1,2,3][Math.min(2,Math.trunc(n(3)*2))]}]),how:"approx"};
+  if(m.type===20&&p.length>=3){
+    const lin=n(1)<=0?0:10**((72*n(1)**.6-60)/20);
+    return{plugin:"Fruity Balance",state:le32([(n(2,.5)-.5)*256,clamp(Math.log(10*lin+1)/Math.log(11)*256,0,320)]),how:"ok"};
+  }
+  if(m.type===34&&p.length>=4)return{plugin:"Fruity Stereo Enhancer",state:le32([(n(2,.5)-.5)*256,256,clamp((.5-n(3,.5))*192,-96,96),0,0,0]),how:"approx"};
+  if(m.type===6&&p.length>=6)return{plugin:"Fruity Fast Dist",state:le32([64+n(1)*128,10,n(5)>=.5?1:0,clamp(m.mix)*128,128]),how:"approx"};
+  return DEFAULT_PLUGIN[m.type]?{plugin:DEFAULT_PLUGIN[m.type],state:null,how:"default"}:null;
+}
+
+/* ----- escritura del .flp ----- */
+function flpEvent(id,value){
+  if(id<192){const n=id<64?1:id<128?2:4,o=new Uint8Array(1+n);o[0]=id;for(let i=0;i<n;i++)o[1+i]=(value>>>(8*i))&255;return o}
+  let n=value.length;const h=[id];do{h.push((n%128)|(n>127?128:0));n=Math.floor(n/128)}while(n);
+  return join(new Uint8Array(h),value);
+}
+const u16s=s=>{const o=new Uint8Array(s.length*2+2);for(let i=0;i<s.length;i++){o[i*2]=s.charCodeAt(i)&255;o[i*2+1]=s.charCodeAt(i)>>8}return o};
+const PPQ=96;
+function flpNote(n,ch){
+  const o=new Uint8Array(24),v=new DataView(o.buffer);
+  v.setUint32(0,Math.round(n.pos*PPQ),true);v.setUint16(4,0x4000|(n.slide?8:0),true);v.setUint16(6,ch,true);
+  v.setUint32(8,Math.max(1,Math.round(n.len*PPQ)),true);v.setUint16(12,n.key,true);
+  o[16]=120;o[18]=64;o[20]=64;o[21]=n.vel;o[22]=128;o[23]=128;return o;
+}
+function flpItem(x){
+  const o=new Uint8Array(32),v=new DataView(o.buffer);
+  v.setUint32(0,Math.round(x.pos*PPQ),true);v.setUint16(4,20480,true);v.setUint16(6,x.pat?20480+x.pat:x.ch,true);
+  v.setUint32(8,Math.max(1,Math.round(x.len*PPQ)),true);v.setUint16(12,499-x.track,true);
+  o.set([120,0,64,x.muted?32:0,64,100,128,128],16);
+  if(x.pat)o.fill(255,24,32);else{v.setFloat32(24,x.from,true);v.setFloat32(28,x.to,true)}
+  return o;
+}
+function flpMixer(inserts){
+  const out=[],recs=[],COUNT=127;
+  const rec=(pid,kind,loc,val)=>{const o=new Uint8Array(12),v=new DataView(o.buffer);o[4]=pid;o[5]=kind;v.setUint16(6,loc,true);v.setInt32(8,val,true);recs.push(o)};
+  rec(0,0,0x4000,12800);
+  for(let t=0;t<COUNT;t++){
+    const ins=inserts[t]||{name:"",slots:[]},edge=t===0||t===COUNT-1,at=t*64+0x2000;
+    out.push(flpEvent(42,0));
+    if(ins.name)out.push(flpEvent(204,u16s(ins.name)));
+    const flags=new Uint8Array(12);flags[4]=edge?0x0c:0x4c;out.push(flpEvent(236,flags));
+    for(let k=0;k<10;k++){
+      const s=ins.slots[k];
+      if(s){const win=new Uint8Array(52),w=new DataView(win.buffer);w.setUint32(0,t,true);w.setUint32(4,k,true);win[8]=2;w.setUint32(16,0x140,true);
+        out.push(flpEvent(201,u16s(s.plugin)),flpEvent(212,win),flpEvent(155,0),flpEvent(128,0x565148),flpEvent(41,0));
+        if(s.state)out.push(flpEvent(213,s.state))}
+      out.push(flpEvent(98,k));
+      rec(0,0x1f,at+k,s&&!s.on?0:1);rec(1,0x1f,at+k,s?Math.round(clamp(s.mix)*12800):12800);
+    }
+    const routes=new Uint8Array(127);if(!edge)routes[0]=1;
+    out.push(flpEvent(235,routes),flpEvent(165,3),flpEvent(166,1),flpEvent(154,-1),flpEvent(147,t?-1:0));
+    for(const[pid,val]of[[192,12800],[193,0],[194,0],[208,0],[209,0],[210,0],[216,5777],[217,33145],[218,55825],[224,17500],[225,17500],[226,17500]])rec(pid,0x1f,at,val);
+  }
+  out.push(flpEvent(225,join(...recs)));
+  return out;
+}
+function flpChannel(n,c){
+  const out=[flpEvent(64,n),flpEvent(21,c.type),flpEvent(201,u16s(c.plugin||""))];
+  if(c.plugin){const win=new Uint8Array(52);win[8]=2;win[16]=0x50;out.push(flpEvent(212,win))}
+  out.push(flpEvent(203,u16s(c.name)));
+  if(c.plugin)out.push(flpEvent(155,0));
+  const levels=new Uint8Array(24),v=new DataView(levels.buffer);
+  v.setInt32(0,Math.round(clamp(c.pan)*12800),true);v.setInt32(4,Math.round(clamp(c.vol/.8531*10000,0,12800)),true);levels[13]=1;
+  out.push(flpEvent(128,0x565148),flpEvent(41,1),flpEvent(0,1),flpEvent(22,c.insert),flpEvent(219,levels),flpEvent(145,0),flpEvent(32,0));
+  if(c.sample)out.push(flpEvent(196,u16s(c.sample)));
+  return out;
+}
+function flmToFlp(bytes,opt={}){
+  const song=parseFLM(bytes),shift=opt.shift??-12,beatMs=60000/song.tempo;
+  const channels=[],patterns=[],items=[],tracks=[],inserts=[{name:"",slots:[]}],lines=[],warn=new Set(),samples=new Set();
+  const words={ok:"convertido",approx:"aproximado",default:"ajustes de fábrica de FL"};
+  const effects=(ch,label,insert)=>{
+    for(const m of ch.rack.modules){
+      if(m.type===1||opt.effects===false)continue; // 1 = DirectWave (instrumento)
+      const fx=flEffect(m),what=m.name||"módulo "+m.type;
+      if(!fx){lines.push(`${label}: ${what} no se pasó`);continue}
+      if(inserts[insert].slots.length>=10){warn.add(`${label}: FL admite 10 efectos por insert; el resto no se pasó.`);break}
+      inserts[insert].slots.push({plugin:fx.plugin,state:fx.state,on:!(m.params[0]<.5),mix:m.type===6?1:m.mix});
+      lines.push(`${label}: ${what} → ${fx.plugin} (${words[fx.how]})`);
+    }
+  };
+  const newInsert=(ch,label)=>{
+    if(opt.effects===false||!ch.rack.modules.some(m=>m.type!==1))return 0;
+    if(inserts.length>125){warn.add("Hay más pistas con efectos que inserts en FL 20.");return 0}
+    inserts.push({name:label,slots:[]});effects(ch,label,inserts.length-1);
+    return inserts.length-1;
+  };
+  const addPattern=(name,notes)=>{
+    const key=JSON.stringify(notes);let i=patterns.findIndex(p=>p.key===key);
+    if(i<0)i=patterns.push({name,key,notes})-1;
+    return i+1;
+  };
+  for(const[ci,ch]of song.channels.entries()){
+    if(ci===0){effects(ch,"Master",0);if(ch.lanes.some(l=>l.kind===1&&l.clips.length))warn.add("Las automatizaciones no se pasan.");continue}
+    const label=ch.name||"Pista "+ci,insert=newInsert(ch,label);
+    const base={insert,vol:ch.rack.vol,pan:ch.rack.pan},made=new Map();
+    const channel=(key,data)=>{if(!made.has(key))made.set(key,channels.push({...base,...data})-1);return made.get(key)};
+    for(const lane of ch.lanes){
+      if(lane.kind===1){if(lane.clips.length)warn.add("Las automatizaciones no se pasan.");continue}
+      if(!lane.clips.length)continue;
+      const track=tracks.push(label)-1;
+      for(const c of lane.clips){
+        if(!(c.len>0&&c.len<1e5))continue;
+        if(lane.kind===0||lane.kind===3){
+          const drums=lane.kind===3,notes=[];
+          for(const e of clipNotes(c)){
+            let id,key;
+            if(drums){const pad=ch.rack.pads.get(e.key);
+              if(pad){samples.add(pad.file);id=channel("pad"+e.key,{type:0,name:pad.name||"Pad "+(e.key+1),sample:pad.file})}
+              else id=channel("pad"+e.key,{type:0,name:label+" pad "+(e.key+1)});
+              key=60}
+            else{const inst=ch.rack.modules.find(m=>m.type===1),preset=inst&&inst.preset.replace(/\\/g,"/").split("/").pop().replace(/\.dwp$/i,"");
+              id=channel("notes",{type:2,plugin:"3x Osc",name:preset&&preset!==label?`${label} (${preset})`:label});
+              key=e.key+shift;if(key<0||key>131){warn.add(`${label}: hay notas fuera del rango de FL y no se agregaron.`);continue}}
+            notes.push({pos:e.pos,len:e.len||.25,key,vel:Math.max(1,Math.min(127,Math.round(e.vel/2.04))),slide:e.slide,ch:id});
+          }
+          if(notes.length)items.push({pos:c.start,len:c.len,track,muted:c.muted,pat:addPattern(label,notes)});
+        }else if(lane.kind===2&&c.sample){
+          const s=c.sample;samples.add(s.file);
+          if(Math.abs(s.ratio-1)>.001)warn.add(`${label}: el estirado de audio no se pasa; ajustalo en FL.`);
+          if(s.reverse)warn.add(`${label}: el audio invertido no se pasa; activá Reverse en FL.`);
+          const id=channel("audio"+s.file,{type:4,name:s.name||s.file,sample:s.file});
+          // los loops se escriben como clips repetidos
+          const L=c.loop>0?c.loop:0;let at=0,from=L?((c.offset%L)+L)%L:Math.max(0,c.offset);
+          while(at<c.len-1e-6&&items.length<50000){
+            const part=L?Math.min(L-from,c.len-at):c.len;
+            items.push({pos:c.start+at,len:part,track,muted:c.muted,ch:id,from:from*beatMs,to:(from+part)*beatMs});
+            at+=part;from=0;
+          }
+        }
+      }
+    }
+  }
+  if(!channels.length)throw Error("El .flm no tiene notas ni audios para convertir");
+  items.sort((a,b)=>a.pos-b.pos);
+  const ev=[flpEvent(199,new TextEncoder().encode("20.9.2.2963\0")),flpEvent(159,2963),flpEvent(156,Math.round(song.tempo*1000)),flpEvent(17,4),flpEvent(18,4),flpEvent(194,u16s(song.name))];
+  patterns.forEach((p,i)=>ev.push(flpEvent(65,i+1),flpEvent(224,join(...p.notes.map(n=>flpNote(n,n.ch))))));
+  channels.forEach((c,i)=>ev.push(...flpChannel(i,c)));
+  patterns.forEach((p,i)=>ev.push(flpEvent(65,i+1),flpEvent(193,u16s(p.name))));
+  ev.push(flpEvent(99,0),flpEvent(241,u16s("Arrangement")),flpEvent(36,0),flpEvent(233,join(...items.map(flpItem))));
+  for(let n=1;n<=500;n++){
+    const t=new Uint8Array(66),v=new DataView(t.buffer);
+    v.setUint32(0,n,true);v.setUint32(4,0x2d2c29,true);t[12]=1;v.setFloat32(13,1,true);t[17]=n<=33?0xf0:0xff;t.fill(255,18,21);t[30]=5;t[38]=1;t.fill(255,53,61);t[61]=1;
+    ev.push(flpEvent(238,t));if(tracks[n-1])ev.push(flpEvent(239,u16s(tracks[n-1])));
+  }
+  if(tracks.length>500)warn.add("FL 20 tiene 500 pistas de playlist.");
+  ev.push(flpEvent(100,0),...flpMixer(inserts));
+  const data=join(...ev),head=new Uint8Array(22),hv=new DataView(head.buffer);
+  head.set(new TextEncoder().encode("FLhd"));hv.setUint32(4,6,true);hv.setUint16(10,channels.length,true);hv.setUint16(12,PPQ,true);
+  head.set(new TextEncoder().encode("FLdt"),14);hv.setUint32(18,data.length,true);
+  const info=[`Tempo ${song.tempo}`,`${channels.length} canales, ${patterns.length} patrones, ${items.length} clips`];
+  if(channels.some(c=>c.plugin))info.push("Los instrumentos van como 3x Osc: cambiá el sonido por el que quieras.");
+  if(samples.size)info.push(`Poné estos samples en la misma carpeta que el .flp: ${[...samples].join(", ")}`);
+  return{name:song.name,flp:join(head,data),info:[...info,...lines,...warn]};
+}
+
 function parseFLP(b){
   const d=new DataView(b.buffer,b.byteOffset,b.byteLength);
   if(String.fromCharCode(...b.slice(0,4))!=="FLhd")throw Error("No es un FLP");
@@ -1066,6 +1349,20 @@ if(typeof document!=="undefined"){
     $("afbox").classList.toggle("done",!miss.length);$("afname").textContent=miss.length?"Elegir audios":"Audios listos ✓";
     $("afhint").textContent=miss.length?"Faltan: "+miss.join(", "):state.need.join(", ")};
   $("af").onchange=()=>{clearResults();showAudio()};
+  const mode=inv=>{document.body.classList.toggle("inv",inv);$("mfwd").setAttribute("aria-pressed",!inv);$("minv").setAttribute("aria-pressed",inv)};
+  $("mfwd").onclick=()=>mode(false);$("minv").onclick=()=>mode(true);
+  let flm=null,flmName="",flpUrl=null;
+  const inverse=()=>{
+    if(flpUrl){URL.revokeObjectURL(flpUrl);flpUrl=null}
+    $("invout").textContent="";if(!flm)return;
+    try{
+      const r=flmToFlp(flm,{shift:+$("ioct").value,effects:$("ifx").checked}),file=flmName.replace(/\.flm$/i,"")+".flp";
+      flpUrl=URL.createObjectURL(new Blob([r.flp]));
+      $("invout").append(el("a",{href:flpUrl,download:file,textContent:"Descargar "+file+" ↓"}),el("ul",{},...r.info.map(t=>el("li",{textContent:t}))));
+    }catch(e){$("invout").append(el("p",{textContent:"No se pudo convertir: "+e.message}))}
+  };
+  $("if").onchange=async e=>{const f=e.target.files[0];if(!f)return;flmName=f.name;$("iname").textContent=f.name;flm=new Uint8Array(await f.arrayBuffer());inverse()};
+  $("ioct").onchange=$("ifx").onchange=inverse;
   $("f").onchange=async e=>{const f=e.target.files[0];if(!f)return;
     clearResults();state=null;$("list").textContent="";for(const id of["step2","opts","bar","audiobox","fxbox"])$(id).hidden=true;
     $("flpbox").classList.remove("done");log("Leyendo el proyecto…");
