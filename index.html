@@ -57,8 +57,8 @@ ul{list-style:none;padding:0;margin:0}li{padding:8px 0;border-top:1px solid var(
 <p><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Crear una clave gratis</a>. Se guarda solo en este teléfono. A Google se envían únicamente los nombres de los plugins y de sus canales, no tu proyecto ni tus audios.</p></div></section>
 <section id="results" class="fwd" hidden><h2><b>3</b>Descargá</h2><div id="out"></div><div class="where" id="where"></div><ul id="summary"></ul></section>
 <details class="fwd"><summary>¿Qué se convierte?</summary><p>Tempo, notas y slides, playlist, una pista por canal, volumen y paneo del Channel Rack, Slicex a .dwp (o su audio en .wav) y clips de audio con sus cortes.</p>
-<p>Efectos del mixer (incluido el master): Reeverb 2, Limiter y Balance se convierten con sus ajustes; Parametric EQ 2, Delay 3, Filter, Stereo Enhancer, Soft Clipper y Fast Dist quedan aproximados. Otros efectos de FL se ponen con ajustes de fábrica.</p>
-<p>No se pasan automatizaciones, el volumen ni el ruteo del mixer, otros instrumentos plugin ni archivos .rx2.</p></details>
+<p>Efectos del mixer (incluido el master): Reeverb 2, Limiter y Balance se convierten con sus ajustes; Chorus, Flanger, Phaser, Parametric EQ 2, Delay 3, Filter, Stereo Enhancer, Soft Clipper y Fast Dist quedan aproximados. Otros efectos de FL se ponen con ajustes de fábrica. Si un insert sale a un bus, sus efectos se copian a cada pista; los envíos en paralelo no se pasan.</p>
+<p>No se pasan automatizaciones, el volumen del mixer, otros instrumentos plugin ni archivos .rx2.</p></details>
 <details id="dg"><summary>FLP Downgrader (abrir en un FL más viejo)</summary>
 <p>Pasa un proyecto de FL 21, 24, 25 o 26 al formato de FL 20.9. Es aparte del convertidor a Mobile. Guardá siempre tu original.</p>
 <label class="file"><strong id="dgname">Tocá para elegir un .flp</strong><small>El archivo no sale de tu teléfono</small><input type="file" id="dgf" accept=".flp"></label><div id="dgout"></div></details>
@@ -489,6 +489,10 @@ const U={
 };
 const ints=(d,at=0)=>{const v=new DataView(d.buffer,d.byteOffset,d.byteLength),o=[];for(let i=at;i+4<=d.length;i+=4)o.push(v.getInt32(i,true));return o};
 
+const skew=(x,c)=>(c+1)*x/(c*x+1),unskew=(y,c)=>y/(c+1-c*y);
+// velocidad de LFO en Hz -> perilla de Mobile
+const modRate={chorus:hz=>Math.sqrt(Math.max(0,hz-.2)/4.2),speed:hz=>Math.cbrt(Math.max(0,hz-.099)/9.9)};
+
 // cada conversor devuelve {mods:[...], exact:bool, notes:[...]} o null si no puede leer el estado
 const CONVERT={
   "fruity reeverb 2"(d,ctx){
@@ -561,6 +565,29 @@ const CONVERT={
     return{exact:false,notes:["la mezcla de salidas low/band/high se redujo a un solo tipo"],
       mods:[fxModule("filter",{1:U.filterHz(hz),2:res/1024,3:kind,4:x2?.5:0},ctx.mix,ctx.on)]};
   },
+  "fruity chorus"(d,ctx){
+    const s=ints(d);if(s[0]>1||d.length<52)return null;
+    const v=s.slice(1,13),hz=[v[3],v[4],v[5]].reduce((a,x)=>a+5*clamp(x/5000)**2,0)/3;
+    return{exact:false,notes:["Mobile tiene un solo LFO (se promediaron los 3) y no tiene ajuste de delay ni forma de onda"],
+      mods:[fxModule("chorus",{1:modRate.chorus(hz),2:v[1]/5000,3:v[2]/1024,4:v[11]/1024>.25?1:.5},ctx.mix,ctx.on)]};
+  },
+  "fruity flanger"(d,ctx){
+    const s=ints(d);if(s[0]>1||d.length<52)return null;
+    const v=s.slice(1,13),x=(i,max)=>clamp(v[i]/max);
+    const delayMs=skew(x(0,1024),-.8)*20,depthMs=skew(x(1,5000),-.8)*20,hz=skew(x(2,5000),-.9)*5,dry=x(9,5000),wet=x(10,5000);
+    const notes=["damp, cross y la forma de onda no se pasan"];
+    if(delayMs>2.5)notes.push(`delay ${delayMs.toFixed(1)} ms recortado a 2.5 ms`);
+    return{exact:false,notes,mods:[fxModule("flanger",{2:0,3:modRate.speed(hz),4:0,5:depthMs/5,6:Math.sqrt(delayMs/2.5),
+      7:x(6,100)*.98,8:x(7,1024)>.5?1:0,9:x(3,360),10:wet+dry>0?wet/(wet+dry):0,11:x(8,1024)>.5?1:0},ctx.mix,ctx.on)]};
+  },
+  "fruity phaser"(d,ctx){
+    const s=ints(d);if(s[0]>1||d.length<40)return null;
+    const v=s.slice(1,10),x=(i,max)=>clamp(v[i]/max);
+    const hz=(Math.exp(x(0,5000)*4)-1)/(Math.exp(4)-1)*(x(3,1024)>.5?10:2);
+    const lo=x(1,1000),hi=x(2,1000),c=(lo+hi)/2,fc=Math.atan((1-c)/(1+c))*44100/Math.PI,dry=x(7,1024);
+    return{exact:false,notes:["la cantidad de etapas no se pasa y el barrido es aproximado"],mods:[fxModule("phaser",{
+      2:Math.abs(hi-lo),3:x(6,1000)*.99,4:Math.sqrt(Math.max(0,fc-50)/15950),5:1-Math.abs(2*dry-1),6:0,7:modRate.speed(hz),8:0,9:x(4,1024)},ctx.mix,ctx.on)]};
+  },
   "fruity balance"(d,ctx){
     const s=ints(d);if(s.length<2)return null;
     return{exact:true,notes:[],mods:[fxModule("level",{1:U.gain(toDb(curve(s[1]/256))),2:.5+s[0]/256},ctx.mix,ctx.on)]};
@@ -614,7 +641,7 @@ function wrapperName(d){
 }
 function mixerReader(){
   const text=d=>new TextDecoder("utf-16le").decode(d).replace(/\0/g,"");
-  const inserts=[],records=[];let cur={slots:[],name:"",on:true},pending=null,started=false;
+  const inserts=[],records=[];let cur={slots:[],name:"",on:true,routes:null},pending=null,started=false;
   return{
     // devuelve true si el evento pertenece al mixer
     read(e,value,d){
@@ -627,7 +654,8 @@ function mixerReader(){
       else if(e===203&&pending)pending.name=text(d);
       else if(e===213&&pending)pending.state=d;
       else if(e===98){if(pending&&pending.plugin)cur.slots.push({...pending,slot:value});pending=null}
-      else if(e===147){inserts.push(cur);cur={slots:[],name:"",on:true};pending=null}
+      else if(e===235)cur.routes=Array.from(d,x=>!!x);
+      else if(e===147){inserts.push(cur);cur={slots:[],name:"",on:true,routes:null};pending=null}
       return true;
     },
     // lista de efectos por insert (0 = master)
@@ -636,13 +664,16 @@ function mixerReader(){
       const slotRecs=records.filter(r=>r.id<=1),base=slotRecs.length?(slotRecs[0].loc>>6)&127:0,set=new Map();
       for(const r of slotRecs){const k=((((r.loc>>6)&127)-base+128)&127)+":"+(r.loc&63),o=set.get(k)||{};
         if(r.id===0)o.on=!!r.value;else o.mix=r.value;set.set(k,o)}
-      return inserts.map((ins,n)=>ins.slots.map(s=>{
+      const list=inserts.map((ins,n)=>ins.slots.map(s=>{
         const o=set.get(n+":"+s.slot)||{};
         let plugin=s.plugin,wrapper=false;
         if(plugin==="Fruity Wrapper"){plugin=wrapperName(s.state)||s.name||"VST desconocido";wrapper=true}
         return{insert:n,insertName:ins.name,slot:s.slot,plugin,label:s.name,wrapper,state:wrapper?null:s.state,
           on:ins.on&&o.on!==false,mix:o.mix==null?1:clamp(o.mix/12800)};
       }));
+      list.routes=inserts.map(i=>i.routes);
+      list.names=inserts.map(i=>i.name);
+      return list;
     },
   };
 }
@@ -720,15 +751,34 @@ async function planEffects(inserts,targets,tempo,aiKey){
       }
     }catch(e){warn.push("La IA no pudo ayudar: "+e.message)}
   }
-  const byInsert=n=>all.filter(f=>f.insert===n).flatMap(f=>f.mods);
-  const used=new Set([0,...targets]);
+  // cadena de inserts por los que pasa el audio de cada uno: él mismo y sus buses (el master va aparte)
+  const label=n=>inserts.names&&inserts.names[n]||"Insert "+n,hasFx=n=>all.some(f=>f.insert===n&&f.mods.length);
+  const notes=new Set();
+  const chain=start=>{
+    const path=[start];
+    for(let n=start;n;){
+      const r=inserts.routes&&inserts.routes[n];if(!r)break;
+      const out=r.flatMap((on,i)=>on&&i!==n?[i]:[]),sends=out.filter(i=>i&&hasFx(i));
+      if(out.length===1&&out[0]&&!path.includes(out[0])){n=out[0];path.push(n);continue}
+      if(sends.length)notes.add(`${label(n)}: envío en paralelo a ${sends.map(label).join(", ")}; Mobile no lo admite así, esos efectos no se sumaron a la pista.`);
+      break;
+    }
+    return path;
+  };
+  const byInsert=n=>(n?chain(n):[0]).flatMap(i=>all.filter(f=>f.insert===i).flatMap(f=>f.mods));
+  const used=new Set([0,...targets.flatMap(t=>t?chain(t):[])]);
   const words={ok:"convertido",approx:"aproximado",default:"solo el tipo",ai:"IA",unknown:"NO se pasó"};
   const lines=all.filter(f=>f.status!=="silent").map(f=>{
     const where=f.insert?f.insertName||"Insert "+f.insert:"Master";
     if(!used.has(f.insert))return`Efecto NO pasado: ${where} → ${f.plugin} (ninguna pista convertida usa ese insert)`;
     return`${where}: ${f.plugin} → ${f.mods.length?[...new Set(f.mods.map(m=>m.name))].join(" + "):"nada"} (${words[f.status]}${f.notes.length?"; "+f.notes.join(", "):""})`;
   });
-  for(const n of used)if(n&&targets.filter(t=>t===n).length>1&&byInsert(n).length)warn.push(`Insert ${n}: lo comparten varios canales, cada pista lleva su copia de los efectos.`);
+  for(const n of used){
+    if(!n)continue;
+    const users=targets.filter(t=>t&&chain(t).includes(n)).length;
+    if(users>1&&hasFx(n))warn.push(`${label(n)}: lo comparten varias pistas, cada una lleva su copia de los efectos (en compresores y limitadores puede sonar distinto que en grupo).`);
+  }
+  warn.push(...notes);
   return{master:byInsert(0),track:t=>t?byInsert(t):[],lines,warn};
 }
 /* ===== Modo inverso: .flm de FL Studio Mobile -> .flp (formato FL 20.9) ===== */
@@ -857,6 +907,48 @@ function flEffect(m){
   }
   if(m.type===34&&p.length>=4)return{plugin:"Fruity Stereo Enhancer",state:le32([(n(2,.5)-.5)*256,256,clamp((.5-n(3,.5))*192,-96,96),0,0,0]),how:"approx"};
   if(m.type===6&&p.length>=6)return{plugin:"Fruity Fast Dist",state:le32([64+n(1)*128,10,n(5)>=.5?1:0,clamp(m.mix)*128,128]),how:"approx"};
+  const state=(plugin,ints,how="approx",extra)=>({plugin,how,state:extra?join(le32(ints.map(Math.round)),extra):le32(ints.map(Math.round))});
+  if(m.type===11&&p.length>=5){
+    const sp=Math.sqrt((.2+4.2*n(1)**2)/5)*5000;
+    return state("Fruity Chorus",[1,512,n(2)*5000,n(3)*1024,sp,sp,sp,23,0,0,0,2500,n(4)>.75?1024:0]);
+  }
+  if(m.type===13&&p.length>=12){
+    // con Sync la velocidad sale de un menú que no se traduce: queda la de fábrica
+    const rate=n(2)>0?2000:unskew(clamp((.099+9.9*n(3)**3)/5),-.9)*5000;
+    return state("Fruity Flanger",[1,unskew(2.5*n(6)**2/20,-.8)*1024,unskew(clamp(n(5)*5/20),-.8)*5000,rate,n(9)*360,0,0,
+      clamp(n(7)/.98)*100,n(8)>=.5?1024:0,n(11)>=.5?1024:0,(1-n(10))*5000,n(10)*5000,0]);
+  }
+  if(m.type===14&&p.length>=10){
+    const hz=n(6)>0?.5:.099+9.9*n(7)**3,wide=hz>2,sweep=Math.log(1+clamp(hz/(wide?10:2))*(Math.exp(4)-1))/4*5000;
+    const t=Math.tan(Math.PI*(50+15950*n(4)**2)/44100),c=clamp((1-t)/(1+t)),fb=clamp(n(3)/.99,0,.98);
+    return state("Fruity Phaser",[1,sweep,clamp(c-n(2)/2)*1000,clamp(c+n(2)/2)*1000,wide?1024:0,n(9)*1024,7,fb*1000,n(5)/2*1024,
+      clamp(.5/Math.sqrt(1-fb*fb))*5000]);
+  }
+  if(m.type===18&&p.length>=5){
+    const u=Math.cbrt(clamp((n(1)**2-.001)/.999)/1.0002160466660799+.000216),time=1+767*clamp((u-.06)/.94);
+    const v=[6000,0,0,0,80,3000,500,6000,3000,0,0,0,3000,0,3000,0,3000,3000,0,0,0,60000,6000,6000,0,6000];
+    v[4]=time;v[5]=3000+(n(3,.5)-.5)*6000;v[14]=clamp(n(2)/1.25)*6000;v[23]=n(4)*6000;v[25]=(1-n(4))*6000;
+    return state("Fruity Delay 3",[1,...v]);
+  }
+  if((m.type===28&&p.length>=5)||(m.type===8&&p.length>=5)){
+    const v=[1000,1000,1000,1115,3,5000,3,2882,1000,0,0,0,6666,1,650,1000,0,4187];
+    const knob=(db,base)=>1000*Math.log(1+10**(db/20)*(base-1))/Math.log(base);
+    const time=ms=>clamp(Math.log(ms/2+1)/Math.log(501))*10000;
+    if(m.type===28){
+      const inDb=(n(1,.5)-.5)*48,outDb=(n(2,.5)-.5)*48;
+      v[0]=clamp(knob(inDb+outDb,7),0,2000);
+      v[2]=knob(Math.min(12,(n(4,1)-1)*24+outDb),3);
+      v[5]=time((.1+1.9*n(3)**4)*500);
+    }else{
+      v[2]=1000;
+      v[8]=knob((n(1)-1)*40,7);
+      v[9]=clamp(Math.log((19*n(2)**2)/.38+1)/Math.log(51))*1000;
+      v[11]=time(50*n(3)**2);
+      v[12]=time((10+490*n(4)**2)/2);
+    }
+    // versión 7: ajustes, segundo banco, 4 enteros del editor, sidechain y un byte de opciones
+    return state("Fruity Limiter",[7,...v,...v,0,0,0,0,0],"approx",new Uint8Array(1));
+  }
   return DEFAULT_PLUGIN[m.type]?{plugin:DEFAULT_PLUGIN[m.type],state:null,how:"default"}:null;
 }
 
